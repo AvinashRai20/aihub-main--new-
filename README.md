@@ -20,27 +20,50 @@ AI Hub is a searchable directory for discovering practical AI tools for work, cr
 - Backend: Node.js, Express.js, Mongoose
 - Database: MongoDB
 
-## Structure
+## Project Structure
 
 ```text
-aihub-main/
-├── frontend/
-│   ├── src/components/       Reusable layout and tool card components
-│   ├── src/context/          Authentication state
-│   ├── src/pages/            Home, auth, about, detail, and admin views
-│   ├── src/services/api.js   Frontend API client
-│   ├── src/App.jsx           Routes and admin guard
-│   ├── src/index.css         Tailwind and application styles
-│   ├── package.json
-│   └── vite.config.js
+aihub-main--new-/                    # Repository root
+├── README.md                         # Project documentation and setup guide
+├── .gitignore                        # Secrets, dependencies, builds, and local data exclusions
+├── users.json                        # Legacy local user file; ignored, MongoDB is the source of truth
 ├── backend/
-│   ├── server.js             Express routes, auth, security, and MongoDB models
-│   ├── package.json
-│   ├── .env.example
-│   └── app.py.legacy-backup  Local reference for the previous Flask backend
-├── .gitignore
-└── README.md
+│   ├── server.js                     # Express app, MongoDB models, API routes, auth, and security
+│   ├── package.json                  # Backend scripts and dependencies
+│   ├── package-lock.json             # Locked backend dependency versions
+│   ├── .env.example                  # Safe environment variable template
+│   ├── users.json                    # Legacy Flask-era user file; ignored and not used by Express
+│   ├── node_modules/                 # Installed backend dependencies; ignored
+│   ├── __pycache__/                  # Python runtime cache; ignored
+│   └── *.legacy-backup               # Previous Flask/Node references; ignored rollback files
+├── frontend/
+│   ├── index.html                    # Vite HTML entry point
+│   ├── package.json                  # Frontend scripts and dependencies
+│   ├── package-lock.json             # Locked frontend dependency versions
+│   ├── vite.config.js                # Vite, React, Tailwind, and API proxy configuration
+│   ├── src/
+│   │   ├── main.jsx                  # React application bootstrap
+│   │   ├── App.jsx                   # React Router route definitions and admin guard
+│   │   ├── index.css                 # Tailwind import and responsive application styles
+│   │   ├── components/
+│   │   │   ├── Layout.jsx             # Header, navigation, theme toggle, footer, and outlet
+│   │   │   └── ToolCard.jsx           # Reusable tool image, metadata, and action card
+│   │   ├── context/
+│   │   │   └── AuthContext.jsx        # Current user session and logout state
+│   │   ├── pages/
+│   │   │   ├── Home.jsx               # Searchable and filterable AI tool directory
+│   │   │   ├── About.jsx               # About page
+│   │   │   ├── Auth.jsx                # Login and registration forms
+│   │   │   ├── ToolDetails.jsx         # Tool details and usage steps
+│   │   │   └── Admin.jsx               # Protected add/delete tool dashboard
+│   │   └── services/
+│   │       └── api.js                 # Fetch client for frontend/backend communication
+│   ├── dist/                          # Production build output; ignored
+│   └── node_modules/                  # Installed frontend dependencies; ignored
+└── .git/                              # Local Git metadata; not part of the application
 ```
+
+Only source files, package manifests, the environment template, documentation, and lockfiles are committed. `.env`, credentials, local user JSON files, dependency folders, production build output, Python caches, and migration backups remain local and ignored.
 
 ## Installation
 
