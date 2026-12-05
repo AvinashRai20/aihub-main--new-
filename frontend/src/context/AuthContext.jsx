@@ -6,7 +6,16 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   useEffect(() => { api.me().then(setUser).catch(() => {}).finally(() => setLoading(false)) }, [])
-  const logout = async () => { await api.logout(); setUser(null) }
-  return <AuthContext.Provider value={{ user, loading, logout }}>{children}</AuthContext.Provider>
+  const login = async (credentials) => {
+    const result = await api.login(credentials)
+    setUser(result.user)
+    return result
+  }
+  const logout = async () => {
+    await api.logout()
+    setUser(null)
+  }
+  const updateUser = (updatedUser) => setUser(updatedUser)
+  return <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>{children}</AuthContext.Provider>
 }
 export const useAuth = () => useContext(AuthContext)
