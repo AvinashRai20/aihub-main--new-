@@ -1,39 +1,41 @@
 # AI Hub
 
-AI Hub is a searchable directory and community for discovering practical AI tools. The existing React app and Express/MongoDB API have been extended in place; this project does not replace the database or create a separate application.
+AI Hub is a searchable directory and community for discovering practical AI tools. People can explore tools, save useful finds, share feedback, and submit new tools for review.
 
 ## Features
 
-- Introductory landing page with searchable, category-filtered, paginated results from MongoDB
-- Tool details, features, usage steps, community ratings, and comments
-- User registration and email/username login with bcrypt password hashing
-- HTTP-only JWT session cookies, profile editing, password changes, and logout
-- Private, persistent saved tools with search and category filters
-- User dashboard with saved items, recently viewed tools, submissions, ratings, comments, and profile settings
-- Community tool submissions that stay private until an administrator approves them
-- Admin dashboard for reviewing submissions, managing users, tools, categories, and comments
-- Light/dark theme preference, responsive navigation, and reduced-motion support
+- Search and browse the AI tool directory by name and category.
+- View tool descriptions, features, usage steps, ratings, and comments.
+- Register, sign in, edit your profile, and change your password.
+- Save tools privately and review recently viewed tools and community activity.
+- Rate tools, add comments, and edit or remove your own comments.
+- Submit tools for review and edit submissions while they are pending.
+- Administer tools, categories, users, comments, and community submissions.
+- Switch between light and dark themes; layouts adapt to mobile screens.
 
-## Technology
+## Tech stack
 
-- Frontend: React, Vite, Tailwind CSS, React Router, Axios, Framer Motion, Lucide React
-- Backend: Node.js, Express, Mongoose
-- Database: Existing MongoDB database
-- Tests: Node's built-in test runner with an isolated local MongoDB test database
+- **Frontend:** React, Vite, React Router, Tailwind CSS, Axios, Framer Motion, Lucide React
+- **Backend:** Node.js, Express
+- **Database:** MongoDB with Mongoose
+- **Authentication and security:** bcryptjs password hashing, JWT session cookies, Helmet, CORS, and Express rate limiting
+- **Tests:** Node.js built-in test runner with a temporary local MongoDB database
 
-The active backend in this project is Express. A legacy Python file is retained as a backup and is not part of the current runtime; the backend was not migrated to another framework.
-
-## Project Structure
+## Project structure
 
 ```text
 aihub-main--new-/
 ├── .gitignore
 ├── README.md
+├── users.json                       # Local ignored data; not required to run
 ├── backend/
 │   ├── .env.example
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── server.js
+│   ├── users.json                   # Local ignored data; not required to run
+│   ├── app.py.legacy-backup
+│   ├── server.js.legacy-backup
 │   └── tests/
 │       └── api.test.js
 └── frontend/
@@ -43,171 +45,215 @@ aihub-main--new-/
     ├── vite.config.js
     └── src/
         ├── App.jsx
-        ├── index.css
         ├── main.jsx
+        ├── index.css
         ├── components/
+        │   ├── Layout.jsx
+        │   └── ToolCard.jsx
         ├── context/
+        │   └── AuthContext.jsx
         ├── pages/
+        │   ├── About.jsx
+        │   ├── Admin.jsx
+        │   ├── Auth.jsx
+        │   ├── Dashboard.jsx
+        │   ├── Home.jsx
+        │   ├── SavedTools.jsx
+        │   ├── SubmitTool.jsx
+        │   └── ToolDetails.jsx
         └── services/
+            └── api.js
 ```
 
-`backend/server.js` contains the API, authentication middleware, and MongoDB models. `frontend/src/App.jsx` defines routes; `components/` contains reusable UI, `context/` manages the signed-in user, `pages/` contains application screens, and `services/api.js` is the Axios client. `frontend/dist/`, dependency folders, local environment files, and Python caches are generated or local-only and should not be committed.
+`node_modules/` and `frontend/dist/` are generated locally and are not included above.
 
-## Requirements
+## File-by-file guide
 
-- Node.js 22.12 or newer (Vite 8 needs a current Node release)
-- npm
-- MongoDB running locally or reachable through your MongoDB URI
+### Backend
 
-## Step-by-step setup on Windows
+- **`backend/server.js`** — Express API, MongoDB connection and models, authentication and authorization, input checks, and routes for tools, users, saved tools, ratings, comments, submissions, and admin actions. It also serves `frontend/dist` in production and exports the app and database helpers for tests.
+- **`backend/.env.example`** — Example backend configuration. Copy it to `backend/.env` and replace the example values for local use.
+- **`backend/package.json`** — Backend scripts and dependencies. `npm run dev` starts Node's watch mode; `npm start` starts the server; `npm run check` checks syntax; `npm test` runs API tests.
+- **`backend/package-lock.json`** — Exact dependency versions used by `npm ci`.
+- **`backend/tests/api.test.js`** — Integration tests for the API, authentication, user access boundaries, and community workflows. Tests use a uniquely named local test database and clean it up when they finish.
+- **`backend/app.py.legacy-backup`** and **`backend/server.js.legacy-backup`** — Legacy backup files. They are not used by the current application.
+- **`backend/users.json`** and root **`users.json`** — Ignored local files, not part of the current MongoDB-backed runtime. Do not rely on them for setup or commit them.
 
-### 1. Open a terminal in the project folder
+### Frontend
 
-In VS Code, open the project folder and choose **Terminal → New Terminal**. The terminal must be at the folder containing `backend`, `frontend`, and this `README.md`. Check with:
+- **`frontend/index.html`** — HTML document, page metadata, and the `root` element where React mounts.
+- **`frontend/src/main.jsx`** — Creates the React root and wraps the app in the router and authentication provider; imports the global stylesheet.
+- **`frontend/src/App.jsx`** — Declares page routes and protects signed-in and admin-only pages.
+- **`frontend/src/index.css`** — Tailwind import plus application styles, theme variables, responsive layouts, and reduced-motion handling.
+- **`frontend/src/components/Layout.jsx`** — Shared navigation, page layout, footer, sign-out action, mobile menu, and saved light/dark theme preference.
+- **`frontend/src/components/ToolCard.jsx`** — Reusable directory card with tool details link, website link, rating summary, and optional save action.
+- **`frontend/src/context/AuthContext.jsx`** — Loads the current session and provides user, login, logout, and profile-update state to React components.
+- **`frontend/src/services/api.js`** — Axios client and API methods. It sends credentials for cookie-based sessions and reports API connection errors.
+- **`frontend/src/pages/Home.jsx`** — Landing page, directory search, category filters, pagination, featured tools, and save controls.
+- **`frontend/src/pages/About.jsx`** — About page describing the project's purpose and community.
+- **`frontend/src/pages/Auth.jsx`** — Shared registration and sign-in forms.
+- **`frontend/src/pages/ToolDetails.jsx`** — Tool details, features, usage steps, ratings, and comments.
+- **`frontend/src/pages/Dashboard.jsx`** — Profile and password settings, saved and recently viewed tools, submissions, and account activity.
+- **`frontend/src/pages/SavedTools.jsx`** — Private saved-tools list with search and category filters.
+- **`frontend/src/pages/SubmitTool.jsx`** — Create or edit pending community tool submissions.
+- **`frontend/src/pages/Admin.jsx`** — Admin tools for managing the public catalog, categories, users, comments, and submission review.
+- **`frontend/vite.config.js`** — Vite and React/Tailwind plugins, development port `5173`, `/api` proxy to `http://localhost:5000`, and build output directory.
+- **`frontend/package.json`** — Frontend scripts and dependencies. Use `npm run dev` for local development and `npm run build` to create the production bundle.
+- **`frontend/package-lock.json`** — Exact frontend dependency versions used by `npm ci`.
+
+There are no separate code-comment documents; the route names, component names, and scripts describe the main responsibilities. The `.legacy-backup` files are retained for reference and are not loaded by the current app.
+
+- **`backend/tests/`** — Automated API integration tests.
+- **`frontend/src/components/`** — Shared UI components; **`frontend/src/context/`** — shared authentication state; **`frontend/src/pages/`** — route screens; **`frontend/src/services/`** — API client.
+
+The application reads the tool catalog and user data from the configured MongoDB database; there is no catalog-seeding command. Point it at the intended database if the directory is empty.
+
+## Prerequisites
+
+- Node.js **22.12 or newer** (or Node.js **20.19 or newer**, as required by the Vite version in the lock file).
+- npm, included with Node.js.
+- MongoDB running locally or a MongoDB connection URI, such as a MongoDB Atlas URI.
+- A modern browser and a terminal such as PowerShell.
+
+Check your installed versions:
 
 ```powershell
-Get-Location
-Get-ChildItem
+node --version
+npm --version
 ```
 
-### 2. Install the project packages
+## Installation and setup
 
-Run these commands from the project folder. `npm ci` installs the exact versions recorded in the lock files:
+1. Clone the repository and enter its folder:
 
-```powershell
-Set-Location .\backend
-npm ci
-Set-Location ..\frontend
-npm ci
-Set-Location ..
-```
+   ```powershell
+   git clone https://github.com/AvinashRai20/aihub-main--new-.git
+   Set-Location .\aihub-main--new-
+   ```
 
-### 3. Start or check MongoDB
+2. Install backend and frontend dependencies:
 
-AI Hub uses the existing MongoDB database. Do not create a new database or change the database name if you need to keep using your existing data. The example URI below points to the existing local database name `ai-all-in-one`.
+   ```powershell
+   Set-Location .\backend
+   npm ci
+   Set-Location ..\frontend
+   npm ci
+   Set-Location ..
+   ```
 
-Check whether MongoDB is listening locally:
+3. Ensure MongoDB is running and accessible. The default local database URI is `mongodb://localhost:27017/ai-all-in-one`.
 
-```powershell
-Test-NetConnection 127.0.0.1 -Port 27017
-```
+4. Create the backend environment file:
 
-Look for `TcpTestSucceeded : True`. If it is false, start your MongoDB service (or start your configured MongoDB server) before continuing. For MongoDB Atlas, use your existing Atlas URI in `backend\.env` and ensure your network access settings allow this computer to connect.
+   ```powershell
+   if (-not (Test-Path .\backend\.env)) {
+       Copy-Item .\backend\.env.example .\backend\.env
+   }
+   notepad .\backend\.env
+   ```
 
-### 4. Configure the database and administrator sign-in
+   Keep `MONGODB_URI` pointed at the intended database. Set a private `JWT_SECRET` of at least 32 characters and replace the example `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Keep `.env` local; never commit or share its secrets. See [Environment variables](#environment-variables).
 
-Create a private configuration file from the template:
+## How to run locally
 
-```powershell
-if (-not (Test-Path .\backend\.env)) {
-    Copy-Item .\backend\.env.example .\backend\.env
-}
-notepad .\backend\.env
-```
+Complete the installation and configure MongoDB and `backend/.env` first. Run the backend and frontend in **two separate terminals**, both opened at the project folder.
 
-If `backend\.env` already exists, keep it and edit that file; do not overwrite it from the example.
+1. **Terminal 1 — start the API and connect to MongoDB:**
 
-In Notepad, keep `MONGODB_URI` pointed at your existing database. Set a private administrator ID and password in `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Replace all sample values before running the app; do not put real values in this README or share your `.env` file.
+   ```powershell
+   Set-Location .\backend  
+   npm run dev         ### in side to the folder and  run the code 
+   ```
 
-```env
-PORT=5000
-MONGODB_URI=mongodb://localhost:27017/ai-all-in-one
-JWT_SECRET=paste-a-private-random-secret-at-least-32-characters-long
-CLIENT_URL=http://localhost:5173
-ADMIN_USERNAME=your-admin-id
-ADMIN_PASSWORD=paste-your-private-admin-password
-NODE_ENV=development
-```
+   Leave this terminal running. Check the API at [http://localhost:5000/api/health](http://localhost:5000/api/health); a healthy response includes `"database": true`. Use `npm start` instead of `npm run dev` if you do not need automatic backend restarts.
 
-Generate a JWT secret locally in PowerShell, then copy its output into `JWT_SECRET`:
+2. **Terminal 2 — start the frontend:**
+
+   ```powershell
+   Set-Location .\frontend
+   npm run dev           ### in side to the folder and  run the code 
+   ```
+
+3. Open [http://localhost:5173](http://localhost:5173). Vite forwards `/api` requests to the backend on port `5000`.
+
+Keep both terminals open while using the app. Press `Ctrl+C` in each terminal to stop it. To sign in as the configured administrator, use `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `backend/.env` at [http://localhost:5173/login](http://localhost:5173/login).
+
+## How to run live / deploy
+
+The backend serves the compiled frontend from `frontend/dist`, so the simplest deployment is one Node.js web service serving both the API and the frontend. A static-only host such as GitHub Pages cannot run the Express API or MongoDB-backed authentication.
+
+1. Provision a Node.js host and a MongoDB database. Use a host that supports Node.js **22.12+** (or **20.19+**) and set the service's working directory to the project root.
+2. Configure the production environment variables listed below. Use the MongoDB URI for the production database, a new private JWT secret, and the administrator credentials you want. Set `NODE_ENV=production` and `CLIENT_URL` to the final public origin, for example `https://your-app.example.com`.
+3. Install dependencies and build the frontend from the project root:
+
+   ```sh
+   npm ci --prefix backend
+   npm ci --prefix frontend
+   npm run build --prefix frontend
+   ```
+
+4. Set the host's start command to `npm start --prefix backend`. The service must provide its listening port in the `PORT` environment variable. The backend serves the `frontend/dist` build and the `/api` routes from the same origin.
+5. Open the public origin assigned by the host, for example `https://your-app.example.com`. The exact live URL depends on your hosting provider and domain.
+
+For a separate frontend host, configure `VITE_API_URL` to the API origin when building the frontend and set the backend's `CLIENT_URL` to the frontend origin. The session cookie uses `SameSite=Lax`, so cross-site frontend/API deployments may prevent sign-in from working. Prefer serving both from the same origin; use HTTPS in production.
+
+## Environment variables
+
+Set backend variables in `backend/.env` for local development or in the hosting provider's secret/environment settings in production. Example values below are placeholders; replace them:
+
+| Variable | Example | Purpose |
+| --- | --- | --- |
+| `PORT` | `5000` | Port used by the backend. Production hosts often assign this automatically. |
+| `MONGODB_URI` | `mongodb://localhost:27017/ai-all-in-one` | MongoDB connection string. The backend also accepts `MONGO_URI` as a fallback. |
+| `JWT_SECRET` | `replace-with-a-private-random-secret-at-least-32-characters` | Signs session tokens; use a long, unique secret. |
+| `CLIENT_URL` | `http://localhost:5173` | Allowed frontend origin for CORS and write requests. |
+| `ADMIN_USERNAME` | `your-admin-name` | Optional environment-configured administrator sign-in name. |
+| `ADMIN_PASSWORD` | `replace-with-a-private-password` | Optional administrator password. Keep it private. |
+| `NODE_ENV` | `development` | Use `production` on the live service to enable secure session cookies. |
+| `VITE_API_URL` | `https://api.example.com` or leave unset | Optional frontend API origin when the API is hosted separately. Leave unset for the local Vite proxy or same-origin deployment. |
+
+`VITE_API_URL` is read by Vite during the frontend build. Do not put backend secrets in frontend variables; values prefixed with `VITE_` are included in browser code.
+
+Generate a local random JWT secret in PowerShell with:
 
 ```powershell
 node -p "require('crypto').randomBytes(48).toString('hex')"
 ```
 
-Choose an administrator ID and a long, unique password yourself and enter them in the two `ADMIN_...` lines. The administrator signs in on the normal sign-in page using that ID and password. Admin credentials are read from the backend environment; the app does not create an admin record in MongoDB and does not provide public admin registration. Changing either value requires restarting the backend. Never use example text as a real password.
+## Troubleshooting
 
-The frontend uses the Vite `/api` proxy by default. Set `VITE_API_URL` only when the API is hosted separately. Never commit `.env`, passwords, MongoDB credentials, or JWT secrets; `.env` is ignored by Git.
+- **Frontend says it cannot connect to AI Hub:** Make sure the backend terminal is running and open `http://localhost:5000/api/health`.
+- **Health response has `"database": false` or backend reports a MongoDB connection failure:** Start MongoDB, verify `MONGODB_URI`, and confirm the machine or host can reach the database.
+- **The directory is empty:** The project does not seed tools. Check that `MONGODB_URI` points to the database containing the intended catalog.
+- **Port is already in use:** Stop the other process using port `5173` or `5000`, or configure an available `PORT` for the backend. Vite's development port is set in `frontend/vite.config.js`.
+- **Login or registration fails after changing `.env`:** Restart the backend. Check that `JWT_SECRET` is at least 32 characters and the administrator credentials match the configured values.
+- **Browser blocks API requests on a separate frontend host:** Set `CLIENT_URL` to the exact frontend origin, including scheme and port. Use HTTPS for live deployments and configure the API URL before building the frontend.
+- **A page refresh returns a 404 in production:** Deploy the frontend build with the backend; Express serves `frontend/dist` and falls back to the app entry point for client-side routes.
+- **`npm ci` reports a Node or engine version error:** Install a supported Node version, then run `npm ci` again in both `backend` and `frontend`.
+- **API tests cannot connect or time out:** `npm test` requires a reachable local MongoDB on port `27017`; do not point tests at a production database.
 
-## MongoDB preservation
-
-The API continues to read the existing `users`, `tools`, `categories`, and `visits` collections. It does not drop, reset, rename, seed, or overwrite those collections. Existing user documents gain a `savedToolIds` field only when that user saves a tool. Community submissions, ratings, and comments use separate `tool_submissions`, `tool_reviews`, and `tool_comments` collections. New feature data is added without replacing the existing tool records.
-
-Use the existing MongoDB URI and database name. Do not point the app or test suite at a production database when testing.
-
-### 5. Start the backend
-
-Open a **first** VS Code terminal at the project folder and run:
-
-```powershell
-Set-Location .\backend
-npm start
-```
-
-Wait until the terminal reports that the API is running and connected to MongoDB. Keep this terminal open. To check the API, open `http://localhost:5000/api/health`; a healthy response reports `"database": true`.
-
-### 6. Start the frontend
-
-Open a **second** VS Code terminal at the project folder (leave the backend terminal running) and run:
-
-```powershell
-Set-Location .\frontend
-npm run dev
-```
-
-Open the local address printed by Vite, normally `http://localhost:5173`.
-Keep both terminals open while using the app. To stop it, press `Ctrl+C` in each terminal.
-
-### 7. Sign in as administrator
-
-1. Open `http://localhost:5173/login`.
-2. Enter the exact `ADMIN_USERNAME` value from `backend\.env` in the **Email, username, or user ID** field.
-3. Enter the exact `ADMIN_PASSWORD` value from `backend\.env`.
-4. Select **Sign in**. A successful admin login takes you to `/admin`.
-
-If sign-in fails, confirm that MongoDB is running, the backend terminal has no configuration errors, and the credentials match `backend\.env`. After changing credentials, stop and restart the backend. Do not paste credentials into source files, README, screenshots, or chat messages.
-
-To run as a normal user instead, choose **Create an account** from the sign-in page, register, and then sign in with that account. The admin credentials are separate from regular user accounts.
-
-## Use the application
-
-1. Browse or search the public directory without signing in.
-2. Open a tool to see its description, features, usage steps, ratings, and comments.
-3. Register with a name, username, email, mobile number, and password. Sign in with your username or email.
-4. Save tools, rate them, comment, or manage your profile from the dashboard.
-5. Submit a tool from **Submit a tool**. It remains private while pending and can be edited by its submitter until it is reviewed.
-6. An authorized administrator signs in with the configured environment credentials. The admin panel can approve or reject submissions; approved submissions are added to the public directory.
-
-Passwords are hashed with bcrypt. The API returns public account fields only and stores the signed session in an HTTP-only cookie. Admin access is environment-configured; there is no public admin registration form.
-
-## Tests and checks
+## Tests and build
 
 Build the frontend:
 
 ```powershell
-Set-Location frontend
+Set-Location .\frontend
 npm run build
 ```
 
 Check backend syntax and run API integration tests:
 
 ```powershell
-Set-Location backend
+Set-Location .\backend
 npm run check
 npm test
 ```
 
-`npm test` requires a reachable local MongoDB on port `27017`. It creates a uniquely named `aihub_test_*` database, verifies API workflows there, and drops only that test database during cleanup. It never uses the configured application database. If the test process is forcibly terminated before cleanup, remove only the uniquely named test database created by that run.
+The tests create and remove a uniquely named `aihub_test_*` database on the local MongoDB instance. They do not use the configured application database.
 
-## Production
+## Contributing, license, and contact
 
-Build the frontend with `npm run build` from `frontend/`. Configure production environment variables and MongoDB network access, then run `npm start` from `backend/`. Express serves the generated `frontend/dist` folder. For a separately hosted frontend, set `VITE_API_URL` to the API origin and configure `CLIENT_URL` to the frontend origin.
-
-## Current scope and follow-up
-
-- Tool logos are supplied by validated HTTP(S) image URLs; file upload storage is not implemented.
-- Account email verification, password reset/recovery, and mobile verification are not implemented.
-- The backend API integration suite is automated; a dedicated Vitest/React Testing Library/Playwright suite has not been added.
-- The legacy Flask backup is preserved but is not run by the current application.
-
-Never commit `.env`, credentials, `node_modules`, or generated build output.
+- **Contributing:** Open an issue to discuss a change, then submit a pull request with a clear description and relevant test results. Do not include `.env`, credentials, `users.json`, `node_modules`, or generated build output.
+- **License:** No `LICENSE` file is currently included. Check with the project owner before redistributing this project.
+- **Author:** Not identified in the project files.
+- **Contact:** Use the repository's [GitHub page](https://github.com/AvinashRai20/aihub-main--new-) to report issues or contact the maintainer.

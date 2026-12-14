@@ -40,7 +40,7 @@ function tokenFrom(response) {
     return match[1];
 }
 
-before(async () => {
+before(async() => {
     const adminConnection = await mongoose.createConnection('mongodb://127.0.0.1:27017/admin', {
         serverSelectionTimeoutMS: 3000
     }).asPromise();
@@ -55,9 +55,12 @@ before(async () => {
     await connectDatabase(databaseUri);
     await Promise.all([models.Review.init(), models.Submission.init(), models.Comment.init()]);
     const tool = await models.Tool.create({
-        name: 'Test Atlas Tool', category: 'Research', tag: 'RESEARCH',
+        name: 'Test Atlas Tool',
+        category: 'Research',
+        tag: 'RESEARCH',
         desc: 'A tool used only by the isolated integration tests.',
-        img: 'https://example.test/logo.png', link: 'https://example.test/'
+        img: 'https://example.test/logo.png',
+        link: 'https://example.test/'
     });
     toolId = String(tool._id);
     await models.Category.create({ key: 'research', name: 'Research' });
@@ -70,7 +73,7 @@ before(async () => {
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
-after(async () => {
+after(async() => {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     if (mongoose.connection.readyState === 1) {
         if (ownsTestDatabase) await mongoose.connection.dropDatabase();
@@ -78,8 +81,8 @@ after(async () => {
     }
 });
 
-test('AI Hub core API preserves access boundaries and workflows', async (t) => {
-    await t.test('serves existing-style tools, search, categories, and health', async () => {
+test('AI Hub core API preserves access boundaries and workflows', async(t) => {
+    await t.test('serves existing-style tools, search, categories, and health', async() => {
         const health = await request('/api/health');
         assert.equal(health.response.status, 200);
         assert.equal(health.data.database, true);
@@ -96,15 +99,18 @@ test('AI Hub core API preserves access boundaries and workflows', async (t) => {
         assert.deepEqual(categories.data, ['research']);
     });
 
-    await t.test('registers safely, authenticates by email, and keeps profile data private', async () => {
+    await t.test('registers safely, authenticates by email, and keeps profile data private', async() => {
         const invalid = await request('/api/register', { method: 'POST', body: { username: 'bad', password: 'short' } });
         assert.equal(invalid.response.status, 400);
 
         const registered = await request('/api/register', {
             method: 'POST',
             body: {
-                username: 'testuserone', fullName: 'Test User One', email: 'one@example.test',
-                mobile: '+15555550101', password: 'test-password-123'
+                username: 'testuserone',
+                fullName: 'Test User One',
+                email: 'one@example.test',
+                mobile: '+15555550101',
+                password: 'test-password-123'
             }
         });
         assert.equal(registered.response.status, 201);
@@ -113,8 +119,11 @@ test('AI Hub core API preserves access boundaries and workflows', async (t) => {
         const duplicate = await request('/api/register', {
             method: 'POST',
             body: {
-                username: 'anothername', fullName: 'Duplicate User', email: 'ONE@example.test',
-                mobile: '+15555550102', password: 'test-password-123'
+                username: 'anothername',
+                fullName: 'Duplicate User',
+                email: 'ONE@example.test',
+                mobile: '+15555550102',
+                password: 'test-password-123'
             }
         });
         assert.equal(duplicate.response.status, 409);
@@ -130,41 +139,51 @@ test('AI Hub core API preserves access boundaries and workflows', async (t) => {
         assert.equal(profile.data.email, 'one@example.test');
         assert.equal('password' in profile.data, false);
         const changed = await request('/api/me', {
-            method: 'PUT', token: firstUserToken, body: { fullName: 'Updated User', mobile: '+15555550103' }
+            method: 'PUT',
+            token: firstUserToken,
+            body: { fullName: 'Updated User', mobile: '+15555550103' }
         });
         assert.equal(changed.data.fullName, 'Updated User');
         assert.equal(changed.data.mobile, '+15555550103');
 
         const passwordChange = await request('/api/me/password', {
-            method: 'POST', token: firstUserToken,
+            method: 'POST',
+            token: firstUserToken,
             body: { currentPassword: 'test-password-123', newPassword: 'new-test-password-456' }
         });
         assert.equal(passwordChange.response.status, 200);
         const oldPasswordLogin = await request('/api/login', {
-            method: 'POST', body: { identifier: 'testuserone', password: 'test-password-123' }
+            method: 'POST',
+            body: { identifier: 'testuserone', password: 'test-password-123' }
         });
         assert.equal(oldPasswordLogin.response.status, 401);
         const newPasswordLogin = await request('/api/login', {
-            method: 'POST', body: { identifier: 'testuserone', password: 'new-test-password-456' }
+            method: 'POST',
+            body: { identifier: 'testuserone', password: 'new-test-password-456' }
         });
         assert.equal(newPasswordLogin.response.status, 200);
         const idLogin = await request('/api/login', {
-            method: 'POST', body: { identifier: registered.data.user.id, password: 'new-test-password-456' }
+            method: 'POST',
+            body: { identifier: registered.data.user.id, password: 'new-test-password-456' }
         });
         assert.equal(idLogin.response.status, 200);
     });
 
-    await t.test('keeps saved tools private and duplicate-free per user', async () => {
+    await t.test('keeps saved tools private and duplicate-free per user', async() => {
         const second = await request('/api/register', {
             method: 'POST',
             body: {
-                username: 'testusertwo', fullName: 'Test User Two', email: 'two@example.test',
-                mobile: '+15555550104', password: 'another-test-password'
+                username: 'testusertwo',
+                fullName: 'Test User Two',
+                email: 'two@example.test',
+                mobile: '+15555550104',
+                password: 'another-test-password'
             }
         });
         assert.equal(second.response.status, 201);
         const secondLogin = await request('/api/login', {
-            method: 'POST', body: { identifier: 'testusertwo', password: 'another-test-password' }
+            method: 'POST',
+            body: { identifier: 'testusertwo', password: 'another-test-password' }
         });
         secondUserToken = tokenFrom(secondLogin.response);
 
@@ -176,39 +195,54 @@ test('AI Hub core API preserves access boundaries and workflows', async (t) => {
         assert.deepEqual(secondSaved.data, []);
     });
 
-    await t.test('updates a user rating and enforces comment ownership', async () => {
+    await t.test('updates a user rating and enforces comment ownership', async() => {
         assert.equal((await request(`/api/tools/${toolId}/reviews`, {
-            method: 'POST', token: firstUserToken, body: { rating: 5 }
+            method: 'POST',
+            token: firstUserToken,
+            body: { rating: 5 }
         })).response.status, 200);
         await request(`/api/tools/${toolId}/reviews`, {
-            method: 'POST', token: firstUserToken, body: { rating: 4 }
+            method: 'POST',
+            token: firstUserToken,
+            body: { rating: 4 }
         });
         const ratings = await request(`/api/tools/${toolId}/reviews`);
         assert.equal(ratings.data.count, 1);
         assert.equal(ratings.data.average, 4);
 
         const created = await request(`/api/tools/${toolId}/comments`, {
-            method: 'POST', token: firstUserToken, body: { text: 'Helpful tool.' }
+            method: 'POST',
+            token: firstUserToken,
+            body: { text: 'Helpful tool.' }
         });
         assert.equal(created.response.status, 201);
         commentId = created.data.id;
         const forbiddenEdit = await request(`/api/comments/${commentId}`, {
-            method: 'PATCH', token: secondUserToken, body: { text: 'Not my comment.' }
+            method: 'PATCH',
+            token: secondUserToken,
+            body: { text: 'Not my comment.' }
         });
         assert.equal(forbiddenEdit.response.status, 403);
         const edited = await request(`/api/comments/${commentId}`, {
-            method: 'PATCH', token: firstUserToken, body: { text: 'Updated feedback.' }
+            method: 'PATCH',
+            token: firstUserToken,
+            body: { text: 'Updated feedback.' }
         });
         assert.equal(edited.data.text, 'Updated feedback.');
         assert.equal((await request('/api/me/activity', { token: firstUserToken })).data.comments.length, 1);
     });
 
-    await t.test('keeps submissions private until an administrator approves them', async () => {
+    await t.test('keeps submissions private until an administrator approves them', async() => {
         const submission = await request('/api/submissions', {
-            method: 'POST', token: firstUserToken,
+            method: 'POST',
+            token: firstUserToken,
             body: {
-                name: 'Community Test Tool', category: 'Research', desc: 'A community submission.',
-                link: 'https://community.example.test/', features: ['Search'], howToUse: ['Open the site']
+                name: 'Community Test Tool',
+                category: 'Research',
+                desc: 'A community submission.',
+                link: 'https://community.example.test/',
+                features: ['Search'],
+                howToUse: ['Open the site']
             }
         });
         assert.equal(submission.response.status, 201);
@@ -225,7 +259,9 @@ test('AI Hub core API preserves access boundaries and workflows', async (t) => {
         const unauthenticatedAdmin = await request('/api/admin/stats');
         assert.equal(unauthenticatedAdmin.response.status, 401);
         const approval = await request(`/api/admin/submissions/${submissionId}`, {
-            method: 'PUT', token: adminToken, body: { status: 'approved' }
+            method: 'PUT',
+            token: adminToken,
+            body: { status: 'approved' }
         });
         assert.equal(approval.response.status, 200);
         const published = await request('/api/tools?search=Community%20Test%20Tool');
@@ -233,7 +269,7 @@ test('AI Hub core API preserves access boundaries and workflows', async (t) => {
         assert.equal(published.data[0].name, 'Community Test Tool');
     });
 
-    await t.test('blocks cross-origin writes and refuses duplicate catalog replacement', async () => {
+    await t.test('blocks cross-origin writes and refuses duplicate catalog replacement', async() => {
         const crossOrigin = await fetch(`${baseUrl}/api/register`, {
             method: 'POST',
             headers: { origin: 'https://attacker.example', 'content-type': 'application/json' },
@@ -242,11 +278,15 @@ test('AI Hub core API preserves access boundaries and workflows', async (t) => {
         assert.equal(crossOrigin.status, 403);
 
         const duplicateTool = await request('/api/tools', {
-            method: 'POST', token: adminToken,
+            method: 'POST',
+            token: adminToken,
             body: {
-                name: 'Test Atlas Tool', category: 'Other', tag: 'OTHER',
+                name: 'Test Atlas Tool',
+                category: 'Other',
+                tag: 'OTHER',
                 desc: 'Should not overwrite existing data.',
-                img: 'https://example.test/other.png', link: 'https://example.test/other'
+                img: 'https://example.test/other.png',
+                link: 'https://example.test/other'
             }
         });
         assert.equal(duplicateTool.response.status, 409);

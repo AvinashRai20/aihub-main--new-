@@ -98,12 +98,12 @@ const validUrl = (value, required = false) => {
 };
 const getToken = (req) => req.cookies.aihub_token || (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
 const publicTool = (tool) => {
-    const data = tool.toObject ? tool.toObject() : { ...tool };
+    const data = tool.toObject ? tool.toObject() : {...tool };
     const id = String(data._id || data.id || '');
     delete data._id;
     delete data.__v;
     delete data.submissionId;
-    return { ...data, id };
+    return {...data, id };
 };
 const publicUser = (user) => ({
     id: String(user._id),
@@ -188,17 +188,17 @@ app.get('/api/health', (req, res) => res.json({
     database: mongoose.connection.readyState === 1
 }));
 
-app.get('/api/categories', requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/categories', requireDatabase, asyncRoute(async(req, res) => {
     const categories = await Category.find({}, { _id: 0, key: 1 }).lean();
     res.json(categories.map((category) => category.key).filter(Boolean));
 }));
-app.post('/api/categories', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/categories', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const key = safeString(req.body && req.body.key, 60).toLowerCase();
     if (!key) return res.status(400).json({ error: 'Category key required' });
     await Category.updateOne({ key }, { $set: { key, name: key.replace(/\b\w/g, (letter) => letter.toUpperCase()) } }, { upsert: true });
     res.json({ message: 'Category added' });
 }));
-app.delete('/api/categories/:key', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.delete('/api/categories/:key', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const key = safeString(req.params.key, 60);
     if (await Tool.exists({ category: key })) return res.status(409).json({ error: 'This category still has tools. Move those tools before removing it.' });
     const result = await Category.deleteOne({ key });
@@ -206,13 +206,14 @@ app.delete('/api/categories/:key', requireTrustedOrigin, requireAdmin, requireDa
     res.json({ message: 'Category removed.' });
 }));
 
-app.get('/api/tools', requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/tools', requireDatabase, asyncRoute(async(req, res) => {
     const search = safeString(req.query.search, 120);
     const category = safeString(req.query.category, 60);
     const filters = [];
     if (search) {
         const pattern = new RegExp(escapeRegex(search), 'i');
-        filters.push({ $or: ['name', 'category', 'tag', 'desc', 'keywords'].map((field) => ({ [field]: pattern })) });
+        filters.push({ $or: ['name', 'category', 'tag', 'desc', 'keywords'].map((field) => ({
+                [field]: pattern })) });
     }
     if (category && category !== 'all') filters.push({ category });
     let query = Tool.find(filters.length ? { $and: filters } : {}).sort({ name: 1 });
@@ -230,15 +231,15 @@ app.get('/api/tools', requireDatabase, asyncRoute(async (req, res) => {
     const ratingsByTool = new Map(summaries.map((item) => [item._id, item]));
     res.json(records.map((tool) => {
         const summary = ratingsByTool.get(String(tool._id));
-        return { ...publicTool(tool), ratingAverage: summary ? summary.average : 0, ratingCount: summary ? summary.count : 0 };
+        return {...publicTool(tool), ratingAverage: summary ? summary.average : 0, ratingCount: summary ? summary.count : 0 };
     }));
 }));
-app.get('/api/tools/:id', requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/tools/:id', requireDatabase, asyncRoute(async(req, res) => {
     const tool = await findTool(req.params.id).lean();
     if (!tool) return res.status(404).json({ error: 'Tool not found' });
     res.json(publicTool(tool));
 }));
-app.post('/api/tools', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/tools', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const { name, category, tag, desc, img, link, howToUse, keywords, features } = req.body || {};
     if (![name, category, tag, desc, img, link].every((value) => safeString(value))) return res.status(400).json({ error: 'Missing required tool fields' });
     if (!validUrl(String(link), true) || !validUrl(String(img), true)) return res.status(400).json({ error: 'Tool image and website must use valid HTTP(S) URLs' });
@@ -247,34 +248,39 @@ app.post('/api/tools', requireTrustedOrigin, requireAdmin, requireDatabase, asyn
         return res.status(409).json({ error: 'A tool with this name already exists. Edit the existing tool instead.' });
     }
     await Tool.create({
-        name: toolName, category: safeString(category, 60), tag: safeString(tag, 60),
-        desc: safeString(desc, 500), img: safeString(img, 2048), link: safeString(link, 2048),
+        name: toolName,
+        category: safeString(category, 60),
+        tag: safeString(tag, 60),
+        desc: safeString(desc, 500),
+        img: safeString(img, 2048),
+        link: safeString(link, 2048),
         howToUse: Array.isArray(howToUse) ? howToUse.map((item) => safeString(item, 500)).filter(Boolean).slice(0, 30) : [],
         keywords: Array.isArray(keywords) ? keywords.map((item) => safeString(item, 100)).filter(Boolean).slice(0, 50) : [],
         features: Array.isArray(features) ? features.map((item) => safeString(item, 300)).filter(Boolean).slice(0, 30) : []
     });
     res.status(201).json({ message: 'Tool added successfully!' });
 }));
-app.put('/api/tools/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.put('/api/tools/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const tool = await findTool(req.params.id);
     if (!tool) return res.status(404).json({ error: 'Tool not found' });
     const allowed = ['name', 'category', 'tag', 'desc', 'img', 'link', 'howToUse', 'keywords', 'features'];
     const update = {};
-    for (const key of allowed) if (req.body && req.body[key] !== undefined) update[key] = req.body[key];
+    for (const key of allowed)
+        if (req.body && req.body[key] !== undefined) update[key] = req.body[key];
     if ((update.link && !validUrl(update.link, true)) || (update.img && !validUrl(update.img, true))) {
         return res.status(400).json({ error: 'Tool image and website must use valid HTTP(S) URLs' });
     }
     const updated = await Tool.findByIdAndUpdate(tool._id, { $set: update }, { new: true }).lean();
     res.json(publicTool(updated));
 }));
-app.delete('/api/tools/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.delete('/api/tools/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const tool = await findTool(req.params.id);
     if (!tool) return res.status(404).json({ error: 'Tool not found' });
     await Tool.deleteOne({ _id: tool._id });
     res.json({ message: 'Tool deleted successfully!' });
 }));
 
-app.get('/api/stats', requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/stats', requireDatabase, asyncRoute(async(req, res) => {
     const visit = await Visit.findOneAndUpdate({ _id: 'visits' }, { $inc: { count: 1 } }, { upsert: true, new: true }).lean();
     res.json({
         toolCount: await Tool.countDocuments(),
@@ -284,12 +290,12 @@ app.get('/api/stats', requireDatabase, asyncRoute(async (req, res) => {
     });
 }));
 
-app.post('/api/register', requireTrustedOrigin, authRateLimit, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/register', requireTrustedOrigin, authRateLimit, requireDatabase, asyncRoute(async(req, res) => {
     const username = safeString(req.body && req.body.username, 32);
     const fullName = safeString(req.body && (req.body.fullName || req.body.name), 100) || username;
     const email = safeString(req.body && req.body.email, 254).toLowerCase();
     const mobile = safeString(req.body && (req.body.mobile || req.body.phone), 30);
-    const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : '';
+    const password = typeof(req.body && req.body.password) === 'string' ? req.body.password : '';
     if (!/^[\p{L}\p{N}_.-]{3,32}$/u.test(username)) return res.status(400).json({ error: 'Username must be 3–32 letters, numbers, dots, underscores, or hyphens.' });
     if (process.env.ADMIN_USERNAME && username.toLowerCase() === process.env.ADMIN_USERNAME.toLowerCase()) return res.status(409).json({ error: 'That username is reserved.' });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
@@ -298,20 +304,25 @@ app.post('/api/register', requireTrustedOrigin, authRateLimit, requireDatabase, 
     const existing = await User.findOne({ $or: [{ username: new RegExp(`^${escapeRegex(username)}$`, 'i') }, { email }] });
     if (existing) return res.status(409).json({ error: 'That username or email is already registered.' });
     const user = await User.create({
-        username, fullName, email, mobile,
+        username,
+        fullName,
+        email,
+        mobile,
         password: await bcrypt.hash(password, 12),
-        role: 'user', savedToolIds: [], createdAt: new Date()
+        role: 'user',
+        savedToolIds: [],
+        createdAt: new Date()
     });
     res.status(201).json({ message: 'Registration successful!', user: publicUser(user) });
 }));
 
-app.post('/api/login', requireTrustedOrigin, authRateLimit, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/login', requireTrustedOrigin, authRateLimit, requireDatabase, asyncRoute(async(req, res) => {
     const identifier = safeString(req.body && (req.body.identifier || req.body.username || req.body.email), 254);
-    const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : '';
+    const password = typeof(req.body && req.body.password) === 'string' ? req.body.password : '';
     if (!identifier || !password) return res.status(400).json({ error: 'Email, username, or user ID and password are required.' });
-    const isAdmin = Boolean(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD)
-        && identifier.toLowerCase() === process.env.ADMIN_USERNAME.toLowerCase()
-        && password === process.env.ADMIN_PASSWORD;
+    const isAdmin = Boolean(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) &&
+        identifier.toLowerCase() === process.env.ADMIN_USERNAME.toLowerCase() &&
+        password === process.env.ADMIN_PASSWORD;
     const identifiers = [{ username: new RegExp(`^${escapeRegex(identifier)}$`, 'i') }, { email: identifier.toLowerCase() }];
     if (mongoose.isValidObjectId(identifier)) identifiers.push({ _id: new objectId(identifier) });
     const user = isAdmin ? { username: process.env.ADMIN_USERNAME, role: 'admin' } : await User.findOne({ $or: identifiers });
@@ -321,20 +332,23 @@ app.post('/api/login', requireTrustedOrigin, authRateLimit, requireDatabase, asy
     if (!JWT_SECRET || JWT_SECRET.length < 32) return res.status(500).json({ error: 'Authentication is not configured with a sufficiently strong JWT secret.' });
     const token = jwt.sign(authPayload(user, isAdmin ? 'admin' : user.role), JWT_SECRET, { expiresIn: '7d' });
     res.cookie('aihub_token', token, {
-        httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-        maxAge: 604800000, path: '/'
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 604800000,
+        path: '/'
     });
     res.json({ message: isAdmin ? 'Admin login successful!' : 'Login successful!', redirect: isAdmin ? '/admin' : '/dashboard', user: isAdmin ? { username: user.username, role: 'admin' } : publicUser(user) });
 }));
 
-app.get('/api/me', (req, res, next) => getToken(req) ? requireAuth(req, res, next) : res.json(null), requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/me', (req, res, next) => getToken(req) ? requireAuth(req, res, next) : res.json(null), requireDatabase, asyncRoute(async(req, res) => {
     const id = userIdFromAuth(req);
     if (!id) return res.json({ username: req.auth.username, role: 'admin', id: 'admin' });
     const user = await User.findById(id).lean();
     if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
     res.json(publicUser(user));
 }));
-app.put('/api/me', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.put('/api/me', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const id = userIdFromAuth(req);
     if (!id) return res.status(403).json({ error: 'Administrator profile cannot be edited here.' });
     const update = {};
@@ -352,18 +366,18 @@ app.put('/api/me', requireTrustedOrigin, requireAuth, requireDatabase, asyncRout
     if (!user) return res.status(404).json({ error: 'Account not found.' });
     res.json(publicUser(user));
 }));
-app.post('/api/me/password', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/me/password', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const id = userIdFromAuth(req);
     if (!id) return res.status(403).json({ error: 'Administrator password is managed through the configured environment.' });
-    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
-    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    const currentPassword = typeof(req.body && req.body.currentPassword) === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof(req.body && req.body.newPassword) === 'string' ? req.body.newPassword : '';
     const user = await User.findById(id).lean();
     if (!user || !(await bcrypt.compare(currentPassword, user.password || ''))) return res.status(400).json({ error: 'Current password is incorrect.' });
     if (newPassword.length < 8 || newPassword.length > 128) return res.status(400).json({ error: 'New password must be 8–128 characters.' });
     await User.updateOne({ _id: id }, { $set: { password: await bcrypt.hash(newPassword, 12) } });
     res.json({ message: 'Password updated.' });
 }));
-app.get('/api/me/activity', requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/me/activity', requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const id = userIdFromAuth(req);
     if (!id) return res.json({ reviews: [], comments: [] });
     const [reviews, comments] = await Promise.all([
@@ -380,7 +394,7 @@ app.post('/api/logout', requireTrustedOrigin, (req, res) => {
     res.json({ message: 'Logged out' });
 });
 
-app.get('/api/saved-tools', requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/saved-tools', requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const id = userIdFromAuth(req);
     if (!id) return res.json([]);
     const user = await User.findById(id, { savedToolIds: 1 }).lean();
@@ -388,7 +402,7 @@ app.get('/api/saved-tools', requireAuth, requireDatabase, asyncRoute(async (req,
     const tools = await Tool.find({ _id: { $in: ids.map((item) => new objectId(item)) } }).lean();
     res.json(tools.map(publicTool));
 }));
-app.post('/api/saved-tools/:toolId', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/saved-tools/:toolId', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const id = userIdFromAuth(req);
     if (!id) return res.status(400).json({ error: 'Administrator accounts cannot save tools.' });
     const tool = await findTool(req.params.toolId);
@@ -396,7 +410,7 @@ app.post('/api/saved-tools/:toolId', requireTrustedOrigin, requireAuth, requireD
     await User.updateOne({ _id: id }, { $addToSet: { savedToolIds: String(tool._id) } });
     res.json({ saved: true });
 }));
-app.delete('/api/saved-tools/:toolId', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.delete('/api/saved-tools/:toolId', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const id = userIdFromAuth(req);
     if (!id) return res.status(400).json({ error: 'Administrator accounts do not have saved tools.' });
     const tool = await findTool(req.params.toolId);
@@ -404,7 +418,7 @@ app.delete('/api/saved-tools/:toolId', requireTrustedOrigin, requireAuth, requir
     res.json({ saved: false });
 }));
 
-app.get('/api/tools/:id/reviews', requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/tools/:id/reviews', requireDatabase, asyncRoute(async(req, res) => {
     const tool = await findTool(req.params.id);
     if (!tool) return res.status(404).json({ error: 'Tool not found' });
     const toolId = String(tool._id);
@@ -415,28 +429,24 @@ app.get('/api/tools/:id/reviews', requireDatabase, asyncRoute(async (req, res) =
     const current = summary[0] || { average: 0, count: 0 };
     res.json({ average: current.average, count: current.count, reviews });
 }));
-app.post('/api/tools/:id/reviews', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/tools/:id/reviews', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const userId = userIdFromAuth(req);
     const rating = Number(req.body && req.body.rating);
     if (!userId) return res.status(403).json({ error: 'Administrator accounts cannot submit ratings.' });
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5.' });
     const tool = await findTool(req.params.id);
     if (!tool) return res.status(404).json({ error: 'Tool not found' });
-    await Review.findOneAndUpdate(
-        { userId, toolId: String(tool._id) },
-        { $set: { userId, toolId: String(tool._id), username: req.auth.username, rating } },
-        { upsert: true, new: true, runValidators: true }
-    );
+    await Review.findOneAndUpdate({ userId, toolId: String(tool._id) }, { $set: { userId, toolId: String(tool._id), username: req.auth.username, rating } }, { upsert: true, new: true, runValidators: true });
     res.json({ message: 'Your rating has been saved.' });
 }));
 
-app.get('/api/tools/:id/comments', requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/tools/:id/comments', requireDatabase, asyncRoute(async(req, res) => {
     const tool = await findTool(req.params.id);
     if (!tool) return res.status(404).json({ error: 'Tool not found' });
     const comments = await Comment.find({ toolId: String(tool._id) }).sort({ createdAt: -1 }).lean();
     res.json(comments.map(({ _id, username, userId, text, sentiment, createdAt }) => ({ id: String(_id), username, userId, text, sentiment, createdAt })));
 }));
-app.post('/api/tools/:id/comments', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/tools/:id/comments', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const text = safeString(req.body && req.body.text, 2000);
     if (!text) return res.status(400).json({ error: 'Comment cannot be empty.' });
     const sentiment = safeString(req.body && req.body.sentiment, 20) || 'general';
@@ -444,11 +454,15 @@ app.post('/api/tools/:id/comments', requireTrustedOrigin, requireAuth, requireDa
     const tool = await findTool(req.params.id);
     if (!tool) return res.status(404).json({ error: 'Tool not found' });
     const comment = await Comment.create({
-        userId: req.auth.id, username: req.auth.username, toolId: String(tool._id), text, sentiment
+        userId: req.auth.id,
+        username: req.auth.username,
+        toolId: String(tool._id),
+        text,
+        sentiment
     });
     res.status(201).json({ id: String(comment._id), username: comment.username, userId: comment.userId, text: comment.text, sentiment: comment.sentiment, createdAt: comment.createdAt });
 }));
-app.patch('/api/comments/:id', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.patch('/api/comments/:id', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const text = safeString(req.body && req.body.text, 2000);
     if (!text) return res.status(400).json({ error: 'Comment cannot be empty.' });
     const comment = await Comment.findById(req.params.id);
@@ -463,7 +477,7 @@ app.patch('/api/comments/:id', requireTrustedOrigin, requireAuth, requireDatabas
     await comment.save();
     res.json({ id: String(comment._id), username: comment.username, userId: comment.userId, text: comment.text, sentiment: comment.sentiment, createdAt: comment.createdAt });
 }));
-app.delete('/api/comments/:id', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.delete('/api/comments/:id', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const comment = await Comment.findById(req.params.id);
     if (!comment) return res.status(404).json({ error: 'Comment not found.' });
     if (req.auth.role !== 'admin' && comment.userId !== req.auth.id) return res.status(403).json({ error: 'You can only delete your own comments.' });
@@ -471,21 +485,21 @@ app.delete('/api/comments/:id', requireTrustedOrigin, requireAuth, requireDataba
     res.json({ message: 'Comment deleted.' });
 }));
 
-app.get('/api/submissions', requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/submissions', requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const userId = userIdFromAuth(req);
     if (!userId) return res.json([]);
     const submissions = await Submission.find({ userId }).sort({ createdAt: -1 }).lean();
     res.json(submissions);
 }));
-app.post('/api/submissions', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/submissions', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const userId = userIdFromAuth(req);
     if (!userId) return res.status(403).json({ error: 'Administrator accounts cannot submit community tools.' });
     const { input, error } = submissionInput(req.body || {});
     if (error) return res.status(400).json({ error });
-    const submission = await Submission.create({ ...input, userId, username: req.auth.username, status: 'pending' });
+    const submission = await Submission.create({...input, userId, username: req.auth.username, status: 'pending' });
     res.status(201).json({ message: 'Your tool was submitted for review.', submission });
 }));
-app.put('/api/submissions/:id', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.put('/api/submissions/:id', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const userId = userIdFromAuth(req);
     const submission = userId ? await Submission.findOne({ _id: req.params.id, userId }) : null;
     if (!submission) return res.status(404).json({ error: 'Submission not found.' });
@@ -496,7 +510,7 @@ app.put('/api/submissions/:id', requireTrustedOrigin, requireAuth, requireDataba
     await submission.save();
     res.json(submission);
 }));
-app.get('/api/admin/stats', requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/admin/stats', requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const [totalUsers, totalTools, pendingSubmissions, approvedSubmissions, rejectedSubmissions, totalComments, totalReviews] = await Promise.all([
         User.countDocuments(), Tool.countDocuments(), Submission.countDocuments({ status: 'pending' }),
         Submission.countDocuments({ status: 'approved' }), Submission.countDocuments({ status: 'rejected' }),
@@ -504,19 +518,19 @@ app.get('/api/admin/stats', requireAdmin, requireDatabase, asyncRoute(async (req
     ]);
     res.json({ totalUsers, totalTools, pendingSubmissions, approvedSubmissions, rejectedSubmissions, totalComments, totalReviews });
 }));
-app.get('/api/admin/submissions', requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/admin/submissions', requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     res.json(await Submission.find().sort({ createdAt: -1 }).lean());
 }));
-app.get('/api/admin/comments', requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/admin/comments', requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const comments = await Comment.find().sort({ createdAt: -1 }).limit(200).lean();
     res.json(comments.map(({ _id, username, toolId, text, sentiment, createdAt }) => ({ id: String(_id), username, toolId, text, sentiment, createdAt })));
 }));
-app.delete('/api/admin/comments/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.delete('/api/admin/comments/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const result = await Comment.deleteOne({ _id: req.params.id });
     if (!result.deletedCount) return res.status(404).json({ error: 'Comment not found.' });
     res.json({ message: 'Comment removed.' });
 }));
-app.put('/api/admin/submissions/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.put('/api/admin/submissions/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const status = safeString(req.body && req.body.status, 20).toLowerCase();
     if (!['approved', 'rejected'].includes(status)) return res.status(400).json({ error: 'Status must be approved or rejected.' });
     const submission = await Submission.findById(req.params.id);
@@ -529,10 +543,17 @@ app.put('/api/admin/submissions/:id', requireTrustedOrigin, requireAdmin, requir
         const duplicate = await Tool.findOne({ name: new RegExp(`^${escapeRegex(submission.name)}$`, 'i') }).lean();
         if (duplicate) return res.status(409).json({ error: 'A tool with this name already exists. Resolve the duplicate before approving.' });
         const tool = await Tool.create({
-            name: submission.name, category: submission.category, tag: submission.tag,
-            desc: submission.desc, fullDescription: submission.fullDescription, img: submission.img,
-            link: submission.link, features: submission.features, howToUse: submission.howToUse,
-            keywords: [], submissionId: String(submission._id)
+            name: submission.name,
+            category: submission.category,
+            tag: submission.tag,
+            desc: submission.desc,
+            fullDescription: submission.fullDescription,
+            img: submission.img,
+            link: submission.link,
+            features: submission.features,
+            howToUse: submission.howToUse,
+            keywords: [],
+            submissionId: String(submission._id)
         });
         submission.toolId = String(tool._id);
     }
@@ -541,13 +562,14 @@ app.put('/api/admin/submissions/:id', requireTrustedOrigin, requireAdmin, requir
     await submission.save();
     res.json({ message: `Submission ${status}.`, submission });
 }));
-app.get('/api/admin/users', requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.get('/api/admin/users', requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const search = safeString(req.query.search, 100);
-    const filter = search ? { $or: ['username', 'fullName', 'email'].map((field) => ({ [field]: new RegExp(escapeRegex(search), 'i') })) } : {};
+    const filter = search ? { $or: ['username', 'fullName', 'email'].map((field) => ({
+            [field]: new RegExp(escapeRegex(search), 'i') })) } : {};
     const users = await User.find(filter).sort({ createdAt: -1 }).limit(100).lean();
     res.json(users.map(publicUser));
 }));
-app.patch('/api/admin/users/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async (req, res) => {
+app.patch('/api/admin/users/:id', requireTrustedOrigin, requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const update = {};
     if (req.body && req.body.role !== undefined) {
         if (!['user', 'admin'].includes(req.body.role)) return res.status(400).json({ error: 'Role must be user or admin.' });
@@ -563,7 +585,7 @@ app.patch('/api/admin/users/:id', requireTrustedOrigin, requireAdmin, requireDat
     res.json(publicUser(user));
 }));
 
-app.post('/api/like', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async (req, res) => {
+app.post('/api/like', requireTrustedOrigin, requireAuth, requireDatabase, asyncRoute(async(req, res) => {
     const name = safeString(req.body && req.body.name, 100);
     if (!name) return res.status(400).json({ error: 'Tool name required.' });
     const result = await Tool.updateOne({ name }, { $inc: { likes: 1 } });
