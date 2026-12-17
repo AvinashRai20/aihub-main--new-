@@ -212,8 +212,11 @@ app.get('/api/tools', requireDatabase, asyncRoute(async(req, res) => {
     const filters = [];
     if (search) {
         const pattern = new RegExp(escapeRegex(search), 'i');
-        filters.push({ $or: ['name', 'category', 'tag', 'desc', 'keywords'].map((field) => ({
-                [field]: pattern })) });
+        filters.push({
+            $or: ['name', 'category', 'tag', 'desc', 'keywords'].map((field) => ({
+                [field]: pattern
+            }))
+        });
     }
     if (category && category !== 'all') filters.push({ category });
     let query = Tool.find(filters.length ? { $and: filters } : {}).sort({ name: 1 });
@@ -564,8 +567,11 @@ app.put('/api/admin/submissions/:id', requireTrustedOrigin, requireAdmin, requir
 }));
 app.get('/api/admin/users', requireAdmin, requireDatabase, asyncRoute(async(req, res) => {
     const search = safeString(req.query.search, 100);
-    const filter = search ? { $or: ['username', 'fullName', 'email'].map((field) => ({
-            [field]: new RegExp(escapeRegex(search), 'i') })) } : {};
+    const filter = search ? {
+        $or: ['username', 'fullName', 'email'].map((field) => ({
+            [field]: new RegExp(escapeRegex(search), 'i')
+        }))
+    } : {};
     const users = await User.find(filter).sort({ createdAt: -1 }).limit(100).lean();
     res.json(users.map(publicUser));
 }));
